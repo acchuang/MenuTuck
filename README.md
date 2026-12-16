@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/acchuang/MenuTuck/releases/latest/download/MenuTuck.dmg"><strong>⬇ Download MenuTuck.dmg (v0.3.2)</strong></a> ·
+  <a href="https://github.com/acchuang/MenuTuck/releases/latest/download/MenuTuck.dmg"><strong>⬇ Download MenuTuck.dmg (v0.3.3)</strong></a> ·
   <a href="https://github.com/acchuang/MenuTuck/releases/latest/download/MenuTuck-macOS.zip"><strong>⬇ Download MenuTuck-macOS.zip</strong></a> ·
   <a href="https://github.com/acchuang/MenuTuck/releases"><strong>All Releases</strong></a>
 </p>
@@ -61,6 +61,10 @@
   - Native `SMAppService` Launch at Login support.
 
 ---
+
+## What's new in v0.3.3
+
+- **Liquid Glass app icon.** Replaced the CoreGraphics flat icon with a native Icon Composer document (`Icon/AppIcon.icon`) compiled into `Assets.car` and `AppIcon.icns`, supporting macOS Default, Dark, Tinted, and Clear appearances (Tucked Pebbles on Midnight Teal glass).
 
 ## What's new in v0.3.2
 
