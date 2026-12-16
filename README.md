@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/acchuang/MenuTuck/releases/latest/download/MenuTuck.dmg"><strong>⬇ Download MenuTuck.dmg (v0.3.1)</strong></a> ·
+  <a href="https://github.com/acchuang/MenuTuck/releases/latest/download/MenuTuck.dmg"><strong>⬇ Download MenuTuck.dmg (v0.3.2)</strong></a> ·
   <a href="https://github.com/acchuang/MenuTuck/releases/latest/download/MenuTuck-macOS.zip"><strong>⬇ Download MenuTuck-macOS.zip</strong></a> ·
   <a href="https://github.com/acchuang/MenuTuck/releases"><strong>All Releases</strong></a>
 </p>
@@ -43,22 +43,32 @@
   - Uses `MenuBarClientCore` (`MBAssessmentModeAssertion`) to hide and restore third-party menu bar icons in place, with no Screen Recording permission.
 - **Two Ways to Organize Icons**:
   - **In the Menu Bar**: Hold `⌘` and drag any icon to the left of `|‹` / `|›` to hide it, or to the left of `‖` to always hide it.
-  - **In Settings (`Menu Bar Items` tab)**: An Arrange board with three columns (**Always Hidden**, **Hidden**, **Visible**) in menu bar order. Drag a tile between columns or right-click it to move; double-click opens its menu. A banner offers to move icons the notch covers into Hidden.
+  - **In Settings (`Menu Bar Items` tab)**: An Arrange board with three columns (**Always Hidden**, **Hidden**, **Visible**) in menu bar order. `⌘`-click to select several tiles, then drag between columns, right-click to move, or press `⌥←` / `⌥→`; double-click opens an item's menu. A banner offers to move icons the notch covers into Hidden.
 - **Tray (default on notched Macs)**: Hidden and Always Hidden icons appear as tiles in a panel below the menu bar, so nothing lands behind the notch. No Screen Recording permission.
-  - Each tile shows the app icon, the item's own text (title, description or tooltip), and the app's Dock badge count.
-  - Most-opened items come first. Tucked apps that aren't running show as grey tiles; clicking one launches the app.
+  - Each tile shows the app icon, the item's own text (title, description or tooltip), and the app's Dock badge count (which pulses when a badge appears or changes).
+  - Pinned items stay first, followed by most-opened running items. Opening a tucked app reveals only that app's icon in place—without expanding the rest of the bar—and tucks it back away when you click outside its menu or popover. Tucked apps that aren't running show as grey tiles; clicking one launches the app.
   - Type to filter, arrows + Return or `1`–`9` to open, `Esc` to close.
-  - Right-click a tile to move it to another section, quit the app, or show it in Finder.
+  - Right-click a tile to pin it to the top, move it to another section, quit the app, or show it in Finder.
 - **Quick Controls**:
   - **Left-click `|‹` / `|›`**: Open the Tray, or toggle Hidden icons in the menu bar (*General → Reveal*).
+  - **Hover over `|‹` (optional)**: Reveal the Tray or expand Hidden icons after resting the pointer on `|‹` (*General → Reveal*).
   - **Option-click (`⌥`-click) `|‹` / `|›` or click `‖`**: Show All icons in the menu bar (including Always Hidden).
   - **Right-click `|‹` / `|›`**: Open the quick menu (*Show/Hide Icons*, *Show All Icons*, a *Hidden Icons* list in menu-bar mode, *Settings…*, *Check for Updates…*, *Quit*).
   - **Global Shortcuts**: Toggle from anywhere (`⌃⌥M` by default); hold it to peek and release to hide again. An optional Show All shortcut too. Both are recordable in Settings.
-- **Auto-Rehide & Launch at Login**:
+- **Auto-Rehide, Backup & Launch at Login**:
   - Collapses hidden icons after `5`, `15` or `30 s` (or never), and when clicking outside the menu bar.
+  - Export and import section assignments and pinned items as JSON in *General → Layout*.
   - Native `SMAppService` Launch at Login support.
 
 ---
+
+## What's new in v0.3.2
+
+- **Surgical single-item reveal.** Opening a tucked app from the Tray or right-click menu now reveals only that app's icon instead of expanding the entire hidden section, avoiding notch overflow and visual flash, and re-tucks it when you click outside its menu or popover.
+- **More reliable menu opening.** Triggering an icon retries briefly while the bar settles and falls back from `AXPress` to `AXShowMenu` and a cursor-restored click for apps that ignore `AXPress`.
+- **Hover in Tray mode.** *Reveal while hovering over `|‹`* now works in Tray mode as well as in-menu-bar mode, and moves to *General → Reveal*.
+- **Multi-monitor & wake resilience.** Menu bar item filtering and notch detection now handle vertically stacked displays and multiple notched screens, and MenuTuck re-applies its hiding state after wake and display configuration changes.
+- **Memory & export polish.** Cached app icons are downsampled to `64×64` px, `openCounts` is cached in memory, idle Settings permission polling stops once trusted, and Tray `pinned` items are included in Layout JSON export/import.
 
 ## What's new in v0.3.1
 
@@ -173,7 +183,7 @@ Other menu bar managers worth a look. Licenses as listed by each project; compar
 - **Private API.** In-place hiding uses Apple's private `MenuBarClientCore` framework. A macOS update can change or remove it. MenuTuck checks that the expected selectors exist and, if not, shows an alert at launch and hides nothing, but that check can't catch every change.
 - **macOS 27 only.** Only macOS 27.0.1 and 27.2 have been tried, and older versions won't launch the app. There is no fallback: a spacer-based one hid nothing on 27.2, so it was removed.
 - **Hardcoded system items.** The hide list allows system menu bar items `0...15` and assumes `4` is the keyboard item. If a future macOS adds an item with a higher ID, MenuTuck may hide it.
-- **Multiple displays.** "Re-hide on outside click" measures the menu bar against the screen you clicked on. The bar height comes from the screen itself (30 pt external, 38 pt notched), with a 36 pt floor for auto-hide. Items on a display left of the primary (negative x) are accepted by the scanner, but I haven't run that layout either. Verified on a 30 pt external plus a 38 pt notched display with aligned top edges; staggered arrangements are untested.
+- **Multiple displays.** "Re-hide on outside click" measures the menu bar against the screen you clicked on. The bar height comes from the screen itself (30 pt external, 38 pt notched), with a 36 pt floor for auto-hide. The scanner checks each connected screen's menu bar band (negative-x and vertically stacked bands are covered in unit tests) and notch detection checks all notched displays. Verified live on a 30 pt external plus a 38 pt notched display with aligned top edges; physical stacked arrangements are untested live.
 - **Tray scans on open.** Each time the Tray opens, MenuTuck rescans menu bar items over Accessibility. Not measured with many apps running.
 - **Dock badges** come from the Dock's accessibility tree, so apps that hide their Dock icon show no badge.
 - **Crash loop.** If MenuTuck crashes at login after a macOS update, remove it from **System Settings → General → Login Items** and open an issue.
