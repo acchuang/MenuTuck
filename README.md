@@ -212,7 +212,7 @@ Open an issue: [github.com/acchuang/MenuTuck/issues](https://github.com/acchuang
 | [`Sources/MenuTuck/Preferences.swift`](Sources/MenuTuck/Preferences.swift) | `UserDefaults`-backed observable settings and per-app section overrides. |
 | [`Sources/MenuTuck/SettingsWindowController.swift`](Sources/MenuTuck/SettingsWindowController.swift) & [`Sources/MenuTuck/SettingsView.swift`](Sources/MenuTuck/SettingsView.swift) | Settings window and its SwiftUI interface (*Menu Bar Items* Arrange board and *General* tabs). |
 | [`Sources/MenuTuck/OnboardingView.swift`](Sources/MenuTuck/OnboardingView.swift) | Three-step first-run guide (Accessibility, pick icons, Tray preview). |
-| [`scripts/generate-icon.swift`](scripts/generate-icon.swift) | CoreGraphics generator for [`Resources/AppIcon.icns`](Resources/AppIcon.icns) and [`Resources/AppIcon-1024.png`](Resources/AppIcon-1024.png) (`16×16`–`1024×1024`). |
+| [`Icon/AppIcon.icon`](Icon/AppIcon.icon) & [`scripts/make-icon.sh`](scripts/make-icon.sh) | Liquid Glass Icon Composer source compiled via `actool` into [`Resources/Assets.car`](Resources/Assets.car), [`Resources/AppIcon.icns`](Resources/AppIcon.icns), and [`Resources/AppIcon-1024.png`](Resources/AppIcon-1024.png). |
 | [`Tests/MenuTuckTests`](Tests/MenuTuckTests) | Unit tests (on-menu-bar filtering, notch detection, new-app assignment, hot key parsing, Tray grid order and navigation, update-tag compare). |
 
 ---
@@ -234,8 +234,8 @@ cd MenuTuck
 # Run the unit tests
 swift test
 
-# Optional: regenerate Resources/AppIcon.icns from CoreGraphics script
-swift scripts/generate-icon.swift
+# Optional: recompile Resources/Assets.car, Resources/AppIcon.icns, and Resources/AppIcon-1024.png
+./scripts/make-icon.sh
 ```
 
 ## License

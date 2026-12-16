@@ -1,0 +1,47 @@
+{
+  "fill" : {
+    "automatic-gradient" : "srgb:0.05000,0.34000,0.44000,1.00000"
+  },
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "glass" : true,
+          "image-name" : "bar.svg",
+          "name" : "bar",
+          "opacity" : 0.96
+        },
+        {
+          "glass" : true,
+          "image-name" : "pebble-left.svg",
+          "name" : "pebble-left"
+        },
+        {
+          "glass" : true,
+          "image-name" : "pebble-mid.svg",
+          "name" : "pebble-mid",
+          "opacity" : 0.82
+        },
+        {
+          "glass" : true,
+          "image-name" : "pebble-right.svg",
+          "name" : "pebble-right",
+          "opacity" : 0.58
+        }
+      ],
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.45
+      },
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.35
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "squares" : [
+      "macOS"
+    ]
+  }
+}

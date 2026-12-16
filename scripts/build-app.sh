@@ -19,6 +19,9 @@ cp Resources/Info.plist "$APP/Contents/Info.plist"
 if [ -f "Resources/AppIcon.icns" ]; then
     cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 fi
+if [ -f "Resources/Assets.car" ]; then
+    cp Resources/Assets.car "$APP/Contents/Resources/Assets.car"
+fi
 
 # MenuBarAgent resolves no bundle ID for an ad-hoc signed app, so while hiding is on
 # the assertion allowlist misses MenuTuck and its own toggle and dividers draw blank.
