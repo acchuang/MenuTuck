@@ -25,7 +25,6 @@ struct SettingsView: View {
 private struct ItemsTab: View {
     @ObservedObject var prefs: Preferences
     @ObservedObject var model: ItemsModel
-    private let trustTimer = Timer.publish(every: 1.5, on: .main, in: .common).autoconnect()
 
     /// Left to right, the way they sit in the menu bar.
     private var columns: [MenuSection] {
@@ -123,10 +122,17 @@ private struct ItemsTab: View {
             }
         }
         .padding()
-        .onReceive(trustTimer) { _ in
+        .task(id: model.isTrusted) {
             guard !model.isTrusted else { return }
-            model.checkTrust()
-            if model.isTrusted { model.refresh(syncFromDividers: false) }
+            while !Task.isCancelled && !model.isTrusted {
+                try? await Task.sleep(for: .seconds(1.5))
+                guard !Task.isCancelled else { break }
+                model.checkTrust()
+                if model.isTrusted {
+                    model.refresh(syncFromDividers: false)
+                    break
+                }
+            }
         }
         .onChange(of: model.searchQuery) { selected = [] }
         .onAppear(perform: startKeyMonitor)
@@ -353,6 +359,7 @@ private struct GeneralTab: View {
                 Text("The Tray keeps icons out from behind the notch. Type to filter, 1–9 or Return to open, right-click a tile to move it.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                Toggle("Reveal while hovering over |‹", isOn: $prefs.hoverReveal)
             }
 
             Section {
@@ -374,7 +381,6 @@ private struct GeneralTab: View {
             if prefs.revealStyle == .menuBar {
                 Section("In the Menu Bar") {
                     Toggle("Show dividers (|› and ‖) when expanded", isOn: $prefs.showDividers)
-                    Toggle("Reveal while hovering over |›", isOn: $prefs.hoverReveal)
                 }
             }
 

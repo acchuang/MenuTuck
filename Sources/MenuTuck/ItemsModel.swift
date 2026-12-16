@@ -51,13 +51,22 @@ final class ItemsModel: ObservableObject {
 
     /// Visible items macOS draws nowhere because the notch covers them.
     var underNotch: [MenuBarItem] {
-        // ponytail: checks the first notched screen only; per-screen check if multi-notch setups show up.
-        guard let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }),
-              let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea else { return [] }
-        let primaryHeight = NSScreen.screens.first?.frame.height ?? screen.frame.height
-        let barTop = primaryHeight - screen.frame.maxY
-        let barHeight = max(36, screen.frame.maxY - screen.visibleFrame.maxY)
-        return Self.underNotch(items, notch: left.maxX...right.minX, barY: barTop...(barTop + barHeight))
+        let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
+        var seenIDs = Set<String>()
+        var result: [MenuBarItem] = []
+        for screen in NSScreen.screens where screen.safeAreaInsets.top > 0 {
+            guard let left = screen.auxiliaryTopLeftArea,
+                  let right = screen.auxiliaryTopRightArea,
+                  left.maxX <= right.minX else { continue }
+            let barTop = primaryHeight - screen.frame.maxY
+            let barHeight = max(36, screen.frame.maxY - screen.visibleFrame.maxY)
+            for item in Self.underNotch(items, notch: left.maxX...right.minX, barY: barTop...(barTop + barHeight)) {
+                if seenIDs.insert(item.id).inserted {
+                    result.append(item)
+                }
+            }
+        }
+        return result
     }
 
     static func underNotch(
@@ -98,9 +107,12 @@ final class ItemsModel: ObservableObject {
         let knownPIDs = Set(cachedByID.values.map(\.pid))
         let found = MenuBarScanner.scan(onlyPIDs: knownPIDs.isEmpty ? nil : knownPIDs)
         let ahEnabled = prefs.alwaysHiddenEnabled
-        let currentlyHidden = MenuBarHider.shared.currentlyHiddenBundleIDs
+        var excluded = MenuBarHider.shared.currentlyHiddenBundleIDs
+        if let temp = controller?.temporaryRevealBundleID {
+            excluded.insert(temp)
+        }
 
-        for scanned in found where !currentlyHidden.contains(scanned.storageKey) && scanned.frame.isOnMenuBar {
+        for scanned in found where !excluded.contains(scanned.storageKey) && scanned.frame.isOnMenuBar {
             let key = scanned.storageKey
             let wasAlwaysHidden = prefs.sectionOverride(for: key) == .alwaysHidden
                 || prefs.lastPhysicalSection(for: key) == .alwaysHidden
@@ -149,6 +161,10 @@ final class ItemsModel: ObservableObject {
                     self.cachedByID[item.id] = item
                 }
                 let current = Dictionary(self.items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+                var excluded = currentlyHidden
+                if let temp = self.controller?.temporaryRevealBundleID {
+                    excluded.insert(temp)
+                }
 
                 let merged = Array(self.cachedByID.values).sorted { $0.frame.minX < $1.frame.minX }
                 self.items = merged.map { item in
@@ -156,7 +172,7 @@ final class ItemsModel: ObservableObject {
                     if let onlyPIDs, !onlyPIDs.contains(item.pid), let existing = current[item.id] { return existing }
                     var item = item
                     let key = item.storageKey
-                    let isHiddenByAssertion = currentlyHidden.contains(key)
+                    let isHiddenByAssertion = excluded.contains(key)
                     let hasLiveFrame = item.isFromAX && !isHiddenByAssertion && item.frame.isOnMenuBar
 
                     if hasLiveFrame, let layout, layout.toggle.width > 0 {
@@ -249,17 +265,41 @@ final class ItemsModel: ObservableObject {
             return
         }
         lastError = nil
-        if item.section == .alwaysHidden && prefs.alwaysHiddenEnabled {
-            controller?.set(.showAll)
-        } else if item.section != .visible, controller?.state == .collapsed {
-            controller?.set(.expanded)
+
+        guard let controller else {
+            pressWithRetry(item, delays: [0, 0.08])
+            return
         }
-        DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 0.18) { [weak self] in
-            let ok = MenuBarScanner.press(item)
-            if !ok {
-                DispatchQueue.main.async {
-                    self?.lastError = "Could not open \(item.appName) via Accessibility."
-                }
+
+        let isAlreadyVisible = item.section == .visible
+            || controller.state == .showAll
+            || (controller.state == .expanded && item.section == .hidden)
+
+        if isAlreadyVisible {
+            pressWithRetry(item, delays: [0, 0.08])
+        } else if let bid = item.bundleID {
+            controller.revealTemporarily(bundleID: bid, pid: item.pid) { [weak self] _ in
+                self?.pressWithRetry(item, delays: [0.06, 0.12, 0.22])
+            }
+        } else {
+            let targetState: BarState = (item.section == .alwaysHidden && prefs.alwaysHiddenEnabled) ? .showAll : .expanded
+            controller.set(targetState)
+            pressWithRetry(item, delays: [0.12, 0.20])
+        }
+    }
+
+    private func pressWithRetry(_ item: MenuBarItem, delays: [TimeInterval]) {
+        guard let delay = delays.first else {
+            lastError = "Could not open \(item.appName) via Accessibility."
+            return
+        }
+        let remaining = Array(delays.dropFirst())
+        DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + delay) { [weak self] in
+            if MenuBarScanner.press(item) {
+                return
+            }
+            DispatchQueue.main.async {
+                self?.pressWithRetry(item, delays: remaining)
             }
         }
     }

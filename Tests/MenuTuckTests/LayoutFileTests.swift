@@ -11,4 +11,14 @@ final class LayoutFileTests: XCTestCase {
     func testParseRejectsOtherJSON() {
         XCTAssertThrowsError(try Preferences.parseLayout(Data(#"{"foo": 1}"#.utf8)))
     }
+
+    func testParseKeepsPinnedAndHandlesMissingPinned() throws {
+        let legacy = try Preferences.parseLayout(Data(#"{"alwaysHiddenEnabled": false, "sections": {"a": "hidden"}}"#.utf8))
+        XCTAssertNil(legacy.pinned)
+
+        let withPinned = try Preferences.parseLayout(
+            Data(#"{"alwaysHiddenEnabled": true, "sections": {"a": "hidden"}, "pinned": ["a", "", "b"]}"#.utf8)
+        )
+        XCTAssertEqual(withPinned.pinned, ["a", "b"])
+    }
 }

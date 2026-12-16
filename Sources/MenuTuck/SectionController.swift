@@ -38,8 +38,13 @@ final class SectionController: NSObject, ObservableObject {
     private var hoverFrameAt: Date = .distantPast
     /// The current reveal came from hovering and nothing was clicked since, so it ends when the pointer leaves the bar.
     private var revealedByHover = false
+    private(set) var temporaryRevealBundleID: String?
+    private var temporaryRevealPID: pid_t?
+    private var temporaryRevealAt: Date = .distantPast
+    private var temporaryRevealClearWork: DispatchWorkItem?
     private var cancellables = Set<AnyCancellable>()
     private var workspaceObservers: [NSObjectProtocol] = []
+    private var appObservers: [NSObjectProtocol] = []
     private let prefs = Preferences.shared
     private let hider = MenuBarHider.shared
 
@@ -101,6 +106,27 @@ final class SectionController: NSObject, ObservableObject {
                 self?.onLayoutChanged?()
             }
         )
+        workspaceObservers.append(
+            wsCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+                guard let self else { return }
+                self.hoverFrameAt = .distantPast
+                self.tray?.close()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                    self?.apply(force: true)
+                    self?.onLayoutChanged?()
+                }
+            }
+        )
+        appObservers.append(
+            NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+                guard let self else { return }
+                self.tray?.close()
+                self.hoverFrameAt = .distantPast
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                    self?.onLayoutChanged?()
+                }
+            }
+        )
 
         // Start with the dividers visible so MenuBarAgent materializes both scenes before the initial scan.
         alwaysHiddenDivider.button?.image = Self.alwaysHiddenDividerImage
@@ -111,6 +137,7 @@ final class SectionController: NSObject, ObservableObject {
         dividerPollTimer?.invalidate()
         rehideTimer?.invalidate()
         hoverTimer?.invalidate()
+        temporaryRevealClearWork?.cancel()
         for monitor in [globalFlagsMonitor, localFlagsMonitor, outsideClickMonitor, hoverMonitor].compactMap({ $0 }) {
             NSEvent.removeMonitor(monitor)
         }
@@ -118,13 +145,25 @@ final class SectionController: NSObject, ObservableObject {
         for observer in workspaceObservers {
             wsCenter.removeObserver(observer)
         }
+        for observer in appObservers {
+            NotificationCenter.default.removeObserver(observer)
+        }
     }
 
     // MARK: - State
 
+    static func effectiveHiddenBundleIDs(base: Set<String>, temporaryReveal: String?) -> Set<String> {
+        guard let temporaryReveal else { return base }
+        return base.subtracting([temporaryReveal])
+    }
+
     func set(_ newState: BarState) {
         let wasExpanded = (state != .collapsed)
         revealedByHover = false
+        temporaryRevealClearWork?.cancel()
+        temporaryRevealClearWork = nil
+        temporaryRevealBundleID = nil
+        temporaryRevealPID = nil
         state = newState
         if newState == .collapsed, wasExpanded {
             onWillCollapse?()
@@ -147,7 +186,27 @@ final class SectionController: NSObject, ObservableObject {
         }
     }
 
-    func apply() {
+    /// Temporarily excludes a single tucked bundle ID from hiding so its menu can be opened without
+    /// expanding the rest of the bar (and pushing items behind the notch).
+    func revealTemporarily(bundleID: String, pid: pid_t, completion: ((Bool) -> Void)? = nil) {
+        temporaryRevealClearWork?.cancel()
+        temporaryRevealClearWork = nil
+        temporaryRevealBundleID = bundleID
+        temporaryRevealPID = pid
+        temporaryRevealAt = Date()
+        apply(completion: completion)
+    }
+
+    func clearTemporaryReveal() {
+        temporaryRevealClearWork?.cancel()
+        temporaryRevealClearWork = nil
+        guard temporaryRevealBundleID != nil || temporaryRevealPID != nil else { return }
+        temporaryRevealBundleID = nil
+        temporaryRevealPID = nil
+        apply()
+    }
+
+    func apply(force: Bool = false, completion: ((Bool) -> Void)? = nil) {
         lastApplyTime = Date()
         let ahEnabled = prefs.alwaysHiddenEnabled
         let showDivs = prefs.showDividers
@@ -156,17 +215,28 @@ final class SectionController: NSObject, ObservableObject {
             switch state {
             case .collapsed:
                 setDivider(alwaysHiddenDivider, constraint: &alwaysHiddenConstraint, visible: false, image: Self.alwaysHiddenDividerImage)
-                hider.apply(hiddenBundleIDs: prefs.bundleIDs(in: [.hidden, .alwaysHidden]))
+                let hidden = Self.effectiveHiddenBundleIDs(
+                    base: prefs.bundleIDs(in: [.hidden, .alwaysHidden]),
+                    temporaryReveal: temporaryRevealBundleID
+                )
+                hider.apply(hiddenBundleIDs: hidden, force: force, completion: completion)
 
             case .expanded:
                 setDivider(alwaysHiddenDivider, constraint: &alwaysHiddenConstraint, visible: ahEnabled && showDivs, image: Self.alwaysHiddenDividerImage)
                 let toHide: Set<MenuSection> = ahEnabled ? [.alwaysHidden] : []
-                hider.apply(hiddenBundleIDs: prefs.bundleIDs(in: toHide))
+                let hidden = Self.effectiveHiddenBundleIDs(
+                    base: prefs.bundleIDs(in: toHide),
+                    temporaryReveal: temporaryRevealBundleID
+                )
+                hider.apply(hiddenBundleIDs: hidden, force: force, completion: completion)
 
             case .showAll:
                 setDivider(alwaysHiddenDivider, constraint: &alwaysHiddenConstraint, visible: ahEnabled && showDivs, image: Self.alwaysHiddenDividerImage)
                 hider.showAll()
+                completion?(true)
             }
+        } else {
+            completion?(false)
         }
 
         toggleItem.button?.image = Self.toggleImage(
@@ -218,14 +288,19 @@ final class SectionController: NSObject, ObservableObject {
     private func scheduleRehide() {
         rehideTimer?.invalidate()
         rehideTimer = nil
-        guard state != .collapsed, prefs.autoHide else { return }
-        rehideTimer = Timer.scheduledTimer(withTimeInterval: prefs.autoHideDelay, repeats: false) { [weak self] _ in
+        guard (state != .collapsed && prefs.autoHide) || temporaryRevealBundleID != nil else { return }
+        let delay = prefs.autoHide ? prefs.autoHideDelay : 15.0
+        rehideTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
             guard let self else { return }
-            // Don't pull icons out from under the pointer or while Settings is in use; wait another round.
-            if Self.pointerIsInMenuBar() || NSApp.keyWindow != nil {
+            // Don't pull icons out from under the pointer or while Settings or a revealed popup is in use; wait another round.
+            if Self.pointerIsInMenuBar()
+                || NSApp.keyWindow != nil
+                || (self.temporaryRevealPID.map(Self.hasPopupWindow(for:)) == true) {
                 self.scheduleRehide()
-            } else {
+            } else if self.state != .collapsed && self.prefs.autoHide {
                 self.set(.collapsed)
+            } else if self.temporaryRevealBundleID != nil {
+                self.clearTemporaryReveal()
             }
         }
     }
@@ -325,11 +400,59 @@ final class SectionController: NSObject, ObservableObject {
             guard let self else { return }
             // A click may have opened a hidden icon's menu; collapsing on pointer exit would close it.
             self.revealedByHover = false
+            if let revealPID = self.temporaryRevealPID, self.temporaryRevealBundleID != nil,
+               Date().timeIntervalSince(self.temporaryRevealAt) >= 0.35,
+               !Self.pointerIsInMenuBar() {
+                if Self.pointIsInWindow(of: revealPID) {
+                    DispatchQueue.main.async { self.scheduleRehide() }
+                } else {
+                    self.temporaryRevealClearWork?.cancel()
+                    let work = DispatchWorkItem { [weak self] in
+                        self?.clearTemporaryReveal()
+                    }
+                    self.temporaryRevealClearWork = work
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: work)
+                }
+            }
             guard self.prefs.autoHide, self.state != .collapsed else { return }
             if !Self.pointerIsInMenuBar() {
                 DispatchQueue.main.async { self.set(.collapsed) }
             }
         }
+    }
+
+    private static func pointIsInWindow(of pid: pid_t) -> Bool {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
+            return false
+        }
+        let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
+        let mouse = NSEvent.mouseLocation
+        let point = CGPoint(x: mouse.x, y: primaryHeight - mouse.y)
+        for info in list {
+            guard (info[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == pid,
+                  let boundsDict = info[kCGWindowBounds as String] as? NSDictionary,
+                  let bounds = CGRect(dictionaryRepresentation: boundsDict) else { continue }
+            if bounds.contains(point) { return true }
+        }
+        return false
+    }
+
+    private static func hasPopupWindow(for pid: pid_t) -> Bool {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
+            return false
+        }
+        for info in list {
+            guard (info[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == pid,
+                  let layer = (info[kCGWindowLayer as String] as? NSNumber)?.intValue,
+                  layer > 0,
+                  let boundsDict = info[kCGWindowBounds as String] as? NSDictionary,
+                  let bounds = CGRect(dictionaryRepresentation: boundsDict) else { continue }
+            // Ignore a status item's own bar button frame; popups and menus extend below the bar.
+            if bounds.height > 20 && bounds.maxY > 42 {
+                return true
+            }
+        }
+        return false
     }
 
     func syncHotkeys() {
@@ -390,7 +513,7 @@ final class SectionController: NSObject, ObservableObject {
     /// The pointer is hit-tested against the toggle's AX frame: on macOS 27 the status item's own
     /// window frame is useless (see `layout()`), so a tracking area on the button cannot be trusted.
     private func syncHoverMonitor() {
-        let wantHover = prefs.hoverReveal && prefs.revealStyle == .menuBar
+        let wantHover = prefs.hoverReveal
         if wantHover, hoverMonitor == nil {
             hoverMonitor = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] _ in
                 self?.handleMouseMoved()
@@ -408,6 +531,10 @@ final class SectionController: NSObject, ObservableObject {
         guard state == .collapsed else {
             cancelHover()
             if revealedByHover, !Self.pointerIsInMenuBar() { set(.collapsed) }
+            return
+        }
+        if usesTray && tray?.isOpen == true {
+            cancelHover()
             return
         }
         // Cheap reject first: this runs for every mouse move on screen.

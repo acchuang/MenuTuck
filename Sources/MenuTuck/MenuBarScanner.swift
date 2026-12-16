@@ -2,10 +2,31 @@ import AppKit
 import ApplicationServices
 
 extension CGRect {
+    static func screenMenuBarBands(screens: [NSScreen] = NSScreen.screens) -> [CGRect] {
+        guard let primaryHeight = screens.first?.frame.height else { return [] }
+        return screens.map { screen in
+            let barTop = primaryHeight - screen.frame.maxY
+            let barHeight = max(40, screen.frame.maxY - screen.visibleFrame.maxY + 4)
+            return CGRect(x: screen.frame.minX, y: barTop - 2, width: screen.frame.width, height: barHeight + 2)
+        }
+    }
+
+    func isOnMenuBar(bands: [CGRect]) -> Bool {
+        guard abs(minX) > 5 else { return false }
+        return bands.contains { band in
+            midX >= band.minX - 2 && midX <= band.maxX + 2
+                && minY >= band.minY && minY < band.maxY
+        }
+    }
+
     /// True for frames materialized on the menu bar, not parked off-screen (e.g. y=1770) or
     /// unplaced at the origin. A display left of the primary has negative x, so test distance
     /// from 0 rather than a lower bound.
-    var isOnMenuBar: Bool { minY < 40 && abs(minX) > 5 }
+    var isOnMenuBar: Bool {
+        guard abs(minX) > 5 else { return false }
+        if minY >= -2 && minY < 40 { return true }
+        return isOnMenuBar(bands: Self.screenMenuBarBands())
+    }
 }
 
 /// One status item that belongs to another app.
@@ -42,15 +63,58 @@ struct MenuBarItem: Identifiable, Hashable {
 
     /// Keyed by app, not PID: a relaunch brings a new PID but the same icon, so the number of apps bounds the cache.
     private static var iconCache: [String: NSImage] = [:]
+    private static let iconCacheLock = NSLock()
+
+    private static func downsampled(_ image: NSImage, pixels: Int = 64, points: CGFloat = 32) -> NSImage {
+        guard let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil,
+            pixelsWide: pixels,
+            pixelsHigh: pixels,
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .deviceRGB,
+            bytesPerRow: 0,
+            bitsPerPixel: 0
+        ) else {
+            return image
+        }
+        rep.size = NSSize(width: points, height: points)
+        NSGraphicsContext.saveGraphicsState()
+        if let context = NSGraphicsContext(bitmapImageRep: rep) {
+            NSGraphicsContext.current = context
+            context.imageInterpolation = .high
+            image.draw(
+                in: NSRect(x: 0, y: 0, width: points, height: points),
+                from: .zero,
+                operation: .copy,
+                fraction: 1
+            )
+        }
+        NSGraphicsContext.restoreGraphicsState()
+        let result = NSImage(size: NSSize(width: points, height: points))
+        result.addRepresentation(rep)
+        return result
+    }
 
     var appIcon: NSImage {
-        if let cached = Self.iconCache[storageKey] { return cached }
-        guard let icon = (pid > 0 ? NSRunningApplication(processIdentifier: pid)?.icon : nil)
+        Self.iconCacheLock.lock()
+        if let cached = Self.iconCache[storageKey] {
+            Self.iconCacheLock.unlock()
+            return cached
+        }
+        Self.iconCacheLock.unlock()
+
+        guard let raw = (pid > 0 ? NSRunningApplication(processIdentifier: pid)?.icon : nil)
                 ?? appURL.map({ NSWorkspace.shared.icon(forFile: $0.path) }) else {
             return NSImage(systemSymbolName: "app", accessibilityDescription: nil) ?? NSImage()
         }
-        Self.iconCache[storageKey] = icon
-        return icon
+        let scaled = Self.downsampled(raw)
+        Self.iconCacheLock.lock()
+        Self.iconCache[storageKey] = scaled
+        Self.iconCacheLock.unlock()
+        return scaled
     }
 }
 
@@ -131,16 +195,53 @@ enum MenuBarScanner {
         return merged.sorted { $0.frame.minX < $1.frame.minX }
     }
 
-    /// Triggers a status item via Accessibility `AXPress`.
+    /// Triggers a status item via Accessibility `AXPress`, `AXShowMenu`, or a synthetic click fallback.
     @discardableResult
     static func press(_ item: MenuBarItem) -> Bool {
         let axApp = AXUIElementCreateApplication(item.pid)
         AXUIElementSetMessagingTimeout(axApp, perAppTimeout)
         guard let bar: AXUIElement = element(axApp, kAXExtrasMenuBarAttribute),
               let children: [AXUIElement] = array(bar, kAXChildrenAttribute),
-              children.indices.contains(item.childIndex) else { return false }
-        let target = children[item.childIndex]
-        return AXUIElementPerformAction(target, kAXPressAction as CFString) == .success
+              !children.isEmpty else { return false }
+        let target: AXUIElement
+        if children.indices.contains(item.childIndex) {
+            target = children[item.childIndex]
+        } else if children.count == 1 {
+            target = children[0]
+        } else {
+            return false
+        }
+
+        var namesRef: CFArray?
+        let actions = AXUIElementCopyActionNames(target, &namesRef) == .success ? (namesRef as? [String]) : nil
+        if actions == nil || actions?.contains(kAXPressAction) == true {
+            if AXUIElementPerformAction(target, kAXPressAction as CFString) == .success {
+                return true
+            }
+        }
+        if AXUIElementPerformAction(target, kAXShowMenuAction as CFString) == .success {
+            return true
+        }
+        return syntheticClick(target)
+    }
+
+    private static func syntheticClick(_ target: AXUIElement) -> Bool {
+        guard let origin = point(target, kAXPositionAttribute),
+              let sz = size(target, kAXSizeAttribute),
+              sz.width > 0, sz.height > 0,
+              CGRect(origin: origin, size: sz).isOnMenuBar else { return false }
+        let center = CGPoint(x: origin.x + sz.width / 2, y: origin.y + sz.height / 2)
+        let savedCursor = CGEvent(source: nil)?.location
+        guard let down = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: center, mouseButton: .left),
+              let up = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: center, mouseButton: .left) else {
+            return false
+        }
+        down.post(tap: .cgSessionEventTap)
+        up.post(tap: .cgSessionEventTap)
+        if let savedCursor {
+            CGWarpMouseCursorPosition(savedCursor)
+        }
+        return true
     }
 
     private static func axItems(for app: NSRunningApplication) -> [MenuBarItem] {

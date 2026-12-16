@@ -72,6 +72,9 @@ final class Preferences: ObservableObject {
     }
     /// Storage keys of items pinned to the top of the Tray.
     @Published var pinned: Set<String> { didSet { defaults.set(pinned.sorted(), forKey: Key.pinned) } }
+    /// How often each item was opened, cached in memory so Tray redraws/filtering don't hit UserDefaults.
+    /// Intentionally not `@Published`: recording an open must not fire `objectWillChange` -> `apply()`.
+    private(set) var openCounts: [String: Int]
 
     private init() {
         defaults.register(defaults: [
@@ -100,6 +103,7 @@ final class Preferences: ObservableObject {
         let overrides = (defaults.dictionary(forKey: Key.sectionOverrides) as? [String: String]) ?? [:]
         sectionOverrides = overrides
         pinned = Set(defaults.stringArray(forKey: Key.pinned) ?? [])
+        openCounts = defaults.dictionary(forKey: Key.openCounts) as? [String: Int] ?? [:]
         defaults.removeObject(forKey: "lastPhysicalSections") // persisted by older builds
         didOnboard = defaults.object(forKey: Key.didOnboard) as? Bool ?? !overrides.isEmpty
     }
@@ -149,12 +153,17 @@ final class Preferences: ObservableObject {
     struct Layout: Codable, Equatable {
         var sections: [String: String]
         var alwaysHiddenEnabled: Bool
+        var pinned: [String]? = nil
     }
 
     func exportLayout() throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        return try encoder.encode(Layout(sections: sectionOverrides, alwaysHiddenEnabled: alwaysHiddenEnabled))
+        return try encoder.encode(Layout(
+            sections: sectionOverrides,
+            alwaysHiddenEnabled: alwaysHiddenEnabled,
+            pinned: pinned.sorted()
+        ))
     }
 
     /// Merges a saved layout over the current one. Unknown section names are dropped. Returns how many items it set.
@@ -163,21 +172,21 @@ final class Preferences: ObservableObject {
         let layout = try Self.parseLayout(data)
         sectionOverrides.merge(layout.sections) { _, new in new }
         if layout.alwaysHiddenEnabled { alwaysHiddenEnabled = true }
+        if let importedPinned = layout.pinned {
+            pinned.formUnion(importedPinned)
+        }
         return layout.sections.count
     }
 
     static func parseLayout(_ data: Data) throws -> Layout {
         var layout = try JSONDecoder().decode(Layout.self, from: data)
         layout.sections = layout.sections.filter { MenuSection(rawValue: $0.value) != nil }
+        layout.pinned = layout.pinned?.filter { !$0.isEmpty }
         return layout
     }
 
-    /// How often each item was opened, so the Tray can put favorites first.
-    var openCounts: [String: Int] { defaults.dictionary(forKey: Key.openCounts) as? [String: Int] ?? [:] }
-
     func recordOpen(_ key: String) {
-        var counts = openCounts
-        counts[key, default: 0] += 1
-        defaults.set(counts, forKey: Key.openCounts)
+        openCounts[key, default: 0] += 1
+        defaults.set(openCounts, forKey: Key.openCounts)
     }
 }

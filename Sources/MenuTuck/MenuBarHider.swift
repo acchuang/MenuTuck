@@ -72,8 +72,11 @@ final class MenuBarHider {
     }
 
     /// Hides the given set of bundle identifiers from the menu bar while keeping all other running apps visible.
-    func apply(hiddenBundleIDs: Set<String>) {
-        guard let configType, let assertionType else { return }
+    func apply(hiddenBundleIDs: Set<String>, force: Bool = false, completion: ((Bool) -> Void)? = nil) {
+        guard let configType, let assertionType else {
+            completion?(false)
+            return
+        }
 
         let cleanHidden = hiddenBundleIDs.subtracting([
             Bundle.main.bundleIdentifier ?? "com.acchuang.MenuTuck",
@@ -87,6 +90,7 @@ final class MenuBarHider {
 
         guard !cleanHidden.isEmpty else {
             showAll()
+            completion?(true)
             return
         }
 
@@ -97,9 +101,11 @@ final class MenuBarHider {
         allowedBundles.insert("com.acchuang.MenuTuck")
         allowedBundles.subtract(cleanHidden)
 
-        if activeAssertion != nil,
+        if !force,
+           activeAssertion != nil,
            cleanHidden == currentlyHiddenBundleIDs,
            allowedBundles == currentlyAllowedBundleIDs {
+            completion?(true)
             return
         }
 
@@ -128,16 +134,23 @@ final class MenuBarHider {
         let newAssertion = assertionType.init()
         activeAssertion = newAssertion
         newAssertion.activate(withConfiguration: config) { [weak self] error in
-            guard let error else { return }
             DispatchQueue.main.async {
-                // A superseded assertion was invalidated on purpose; its error says nothing about current state.
-                guard let self, self.activeAssertion === newAssertion else { return }
-                Self.log.error("MBAssessmentModeAssertion activate failed: \(error.localizedDescription, privacy: .public)")
-                // Forget the failed activation so the next apply() retries and callers don't treat these apps as hidden.
-                self.activeAssertion = nil
-                self.currentlyHiddenBundleIDs.removeAll()
-                self.currentlyAllowedBundleIDs.removeAll()
-                newAssertion.invalidate()
+                if let error {
+                    // A superseded assertion was invalidated on purpose; its error says nothing about current state.
+                    guard let self, self.activeAssertion === newAssertion else {
+                        completion?(false)
+                        return
+                    }
+                    Self.log.error("MBAssessmentModeAssertion activate failed: \(error.localizedDescription, privacy: .public)")
+                    // Forget the failed activation so the next apply() retries and callers don't treat these apps as hidden.
+                    self.activeAssertion = nil
+                    self.currentlyHiddenBundleIDs.removeAll()
+                    self.currentlyAllowedBundleIDs.removeAll()
+                    newAssertion.invalidate()
+                    completion?(false)
+                } else {
+                    completion?(true)
+                }
             }
         }
     }

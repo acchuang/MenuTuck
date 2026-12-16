@@ -36,4 +36,21 @@ final class IsOnMenuBarTests: XCTestCase {
         XCTAssertTrue(stateLabels.isDisjoint(with: sectionTitles))
         XCTAssertEqual(BarState.collapsed.label, "Collapsed")
     }
+
+    func testStackedDisplaysMatchTheirOwnMenuBarBand() {
+        let upperBand = CGRect(x: 0, y: -1442, width: 2560, height: 42)
+        let lowerBand = CGRect(x: 0, y: 1078, width: 1728, height: 42)
+        let bands = [upperBand, lowerBand]
+
+        XCTAssertTrue(frame(1800, -1435).isOnMenuBar(bands: bands))
+        XCTAssertFalse(frame(1800, -500).isOnMenuBar(bands: bands))
+        XCTAssertTrue(frame(1200, 1084).isOnMenuBar(bands: bands))
+        XCTAssertFalse(frame(2200, 1084).isOnMenuBar(bands: bands))
+    }
+
+    func testEffectiveHiddenBundleIDsExcludesTemporaryReveal() {
+        let base: Set<String> = ["com.example.a", "com.example.b"]
+        XCTAssertEqual(SectionController.effectiveHiddenBundleIDs(base: base, temporaryReveal: nil), base)
+        XCTAssertEqual(SectionController.effectiveHiddenBundleIDs(base: base, temporaryReveal: "com.example.a"), ["com.example.b"])
+    }
 }
