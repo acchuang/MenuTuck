@@ -62,7 +62,7 @@ final class TrayState: ObservableObject {
     @Published var badges: [String: String] = [:]
 }
 
-enum DockBadges {
+nonisolated enum DockBadges {
     /// Reads each Dock item's badge through Accessibility. Empty if the Dock isn't reachable.
     static func read() -> [String: String] {
         guard AXIsProcessTrusted(),

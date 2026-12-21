@@ -1,7 +1,7 @@
 import XCTest
 @testable import MenuTuck
 
-final class LayoutFileTests: XCTestCase {
+@MainActor final class LayoutFileTests: XCTestCase {
     func testParseKeepsKnownSectionsOnly() throws {
         let json = #"{"alwaysHiddenEnabled": true, "sections": {"a": "hidden", "b": "alwaysHidden", "c": "bogus"}}"#
         let layout = try Preferences.parseLayout(Data(json.utf8))

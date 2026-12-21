@@ -2,7 +2,7 @@ import Carbon.HIToolbox
 import XCTest
 @testable import MenuTuck
 
-final class HotkeysTests: XCTestCase {
+@MainActor final class HotkeysTests: XCTestCase {
     func testBindRebindAndUnbind() {
         let mods = UInt32(controlKey | optionKey | shiftKey | cmdKey)
         XCTAssertTrue(Hotkeys.set(99, keyCode: UInt32(kVK_F19), modifiers: mods))

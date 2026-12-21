@@ -1,7 +1,7 @@
 import XCTest
 @testable import MenuTuck
 
-final class NewAssignmentTests: XCTestCase {
+@MainActor final class NewAssignmentTests: XCTestCase {
     private func assign(
         _ detected: MenuSection, saved: MenuSection? = nil, last: MenuSection? = nil,
         new: MenuSection? = nil, force: Bool = false

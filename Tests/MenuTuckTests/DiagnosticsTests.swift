@@ -1,7 +1,7 @@
 import XCTest
 @testable import MenuTuck
 
-final class DiagnosticsTests: XCTestCase {
+@MainActor final class DiagnosticsTests: XCTestCase {
     private func report(os: OperatingSystemVersion, error: String? = nil) -> String {
         Diagnostics.report(
             appVersion: "1.0", os: os, osBuild: "Build X", hiderSupported: true, lacksCertificate: false,

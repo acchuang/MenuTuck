@@ -1,7 +1,7 @@
 import XCTest
 @testable import MenuTuck
 
-final class IsOnMenuBarTests: XCTestCase {
+@MainActor final class IsOnMenuBarTests: XCTestCase {
     private func frame(_ x: CGFloat, _ y: CGFloat) -> CGRect {
         CGRect(x: x, y: y, width: 26, height: 24)
     }

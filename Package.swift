@@ -1,4 +1,4 @@
-// swift-tools-version:5.10
+// swift-tools-version:6.2
 import PackageDescription
 
 let package = Package(
@@ -7,7 +7,8 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "MenuTuck",
-            path: "Sources/MenuTuck"
+            path: "Sources/MenuTuck",
+            swiftSettings: [.defaultIsolation(MainActor.self)]
         ),
         .testTarget(
             name: "MenuTuckTests",

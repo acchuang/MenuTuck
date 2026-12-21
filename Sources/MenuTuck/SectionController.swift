@@ -97,34 +97,40 @@ final class SectionController: NSObject, ObservableObject {
         let wsCenter = NSWorkspace.shared.notificationCenter
         workspaceObservers.append(
             wsCenter.addObserver(forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main) { [weak self] _ in
-                // The allowlist is a snapshot of running apps; without this a new app stays blank until the next apply.
-                self?.apply()
-                self?.onLayoutChanged?()
+                MainActor.assumeIsolated {
+                    // The allowlist is a snapshot of running apps; without this a new app stays blank until the next apply.
+                    self?.apply()
+                    self?.onLayoutChanged?()
+                }
             }
         )
         workspaceObservers.append(
             wsCenter.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
-                self?.onLayoutChanged?()
+                MainActor.assumeIsolated { self?.onLayoutChanged?() }
             }
         )
         workspaceObservers.append(
             wsCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
-                guard let self else { return }
-                self.hoverFrameAt = .distantPast
-                self.tray?.close()
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-                    self?.apply(force: true)
-                    self?.onLayoutChanged?()
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.hoverFrameAt = .distantPast
+                    self.tray?.close()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                        self?.apply(force: true)
+                        self?.onLayoutChanged?()
+                    }
                 }
             }
         )
         appObservers.append(
             NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
-                guard let self else { return }
-                self.tray?.close()
-                self.hoverFrameAt = .distantPast
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
-                    self?.onLayoutChanged?()
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.tray?.close()
+                    self.hoverFrameAt = .distantPast
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                        self?.onLayoutChanged?()
+                    }
                 }
             }
         )
@@ -134,7 +140,7 @@ final class SectionController: NSObject, ObservableObject {
         toggleItem.button?.image = Self.toggleImage(collapsed: true, showDivider: prefs.showDividers)
     }
 
-    deinit {
+    isolated deinit {
         dividerPollTimer?.invalidate()
         rehideTimer?.invalidate()
         hoverTimer?.invalidate()
@@ -292,16 +298,18 @@ final class SectionController: NSObject, ObservableObject {
         guard (state != .collapsed && prefs.autoHide) || temporaryRevealBundleID != nil else { return }
         let delay = prefs.autoHide ? prefs.autoHideDelay : 15.0
         rehideTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
-            guard let self else { return }
-            // Don't pull icons out from under the pointer or while Settings or a revealed popup is in use; wait another round.
-            if Self.pointerIsInMenuBar()
-                || NSApp.keyWindow != nil
-                || (self.temporaryRevealPID.map(Self.hasPopupWindow(for:)) == true) {
-                self.scheduleRehide()
-            } else if self.state != .collapsed && self.prefs.autoHide {
-                self.set(.collapsed)
-            } else if self.temporaryRevealBundleID != nil {
-                self.clearTemporaryReveal()
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                // Don't pull icons out from under the pointer or while Settings or a revealed popup is in use; wait another round.
+                if Self.pointerIsInMenuBar()
+                    || NSApp.keyWindow != nil
+                    || (self.temporaryRevealPID.map(Self.hasPopupWindow(for:)) == true) {
+                    self.scheduleRehide()
+                } else if self.state != .collapsed && self.prefs.autoHide {
+                    self.set(.collapsed)
+                } else if self.temporaryRevealBundleID != nil {
+                    self.clearTemporaryReveal()
+                }
             }
         }
     }
@@ -556,14 +564,16 @@ final class SectionController: NSObject, ObservableObject {
         guard let frame = hoverFrame, frame.insetBy(dx: -2, dy: 0).contains(point) else { return cancelHover() }
         guard hoverTimer == nil else { return }
         hoverTimer = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: false) { [weak self] _ in
-            guard let self else { return }
-            self.hoverTimer = nil
-            guard self.state == .collapsed else { return }
-            if self.usesTray {
-                self.tray?.show(below: frame)
-            } else {
-                self.set(.expanded)
-                self.revealedByHover = true
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.hoverTimer = nil
+                guard self.state == .collapsed else { return }
+                if self.usesTray {
+                    self.tray?.show(below: frame)
+                } else {
+                    self.set(.expanded)
+                    self.revealedByHover = true
+                }
             }
         }
     }
@@ -602,8 +612,10 @@ final class SectionController: NSObject, ObservableObject {
             trusted: AXIsProcessTrusted()
         )
         dividerPollTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: false) { [weak self] _ in
-            self?.checkIfDividerPositionsShifted()
-            self?.scheduleDividerPoll()
+            MainActor.assumeIsolated {
+                self?.checkIfDividerPositionsShifted()
+                self?.scheduleDividerPoll()
+            }
         }
     }
 

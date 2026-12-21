@@ -1,7 +1,7 @@
 import AppKit
 import ApplicationServices
 
-extension CGRect {
+nonisolated extension CGRect {
     static func screenMenuBarBands(screens: [NSScreen] = NSScreen.screens) -> [CGRect] {
         guard let primaryHeight = screens.first?.frame.height else { return [] }
         return screens.map { screen in
@@ -30,7 +30,7 @@ extension CGRect {
 }
 
 /// One status item that belongs to another app.
-struct MenuBarItem: Identifiable, Hashable {
+nonisolated struct MenuBarItem: Identifiable, Hashable {
     let id: String
     let pid: pid_t
     let childIndex: Int
@@ -62,7 +62,7 @@ struct MenuBarItem: Identifiable, Hashable {
     }
 
     /// Keyed by app, not PID: a relaunch brings a new PID but the same icon, so the number of apps bounds the cache.
-    private static var iconCache: [String: NSImage] = [:]
+    nonisolated(unsafe) private static var iconCache: [String: NSImage] = [:] // guarded by iconCacheLock
     private static let iconCacheLock = NSLock()
 
     private static func downsampled(_ image: NSImage, pixels: Int = 64, points: CGFloat = 32) -> NSImage {
@@ -119,7 +119,7 @@ struct MenuBarItem: Identifiable, Hashable {
 }
 
 /// Discovers active menu bar items via `AXUIElement` (`kAXExtrasMenuBarAttribute`).
-enum MenuBarScanner {
+nonisolated enum MenuBarScanner {
     /// Max wait per app for AX calls.
     private static let perAppTimeout: Float = 0.25
 
@@ -152,7 +152,7 @@ enum MenuBarScanner {
             return true
         }
 
-        var results = [[MenuBarItem]](repeating: [], count: apps.count)
+        nonisolated(unsafe) var results = [[MenuBarItem]](repeating: [], count: apps.count)
         let lock = NSLock()
         DispatchQueue.concurrentPerform(iterations: apps.count) { index in
             let found = axItems(for: apps[index])

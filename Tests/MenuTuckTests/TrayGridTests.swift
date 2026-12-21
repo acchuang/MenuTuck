@@ -1,7 +1,7 @@
 import XCTest
 @testable import MenuTuck
 
-final class TrayGridTests: XCTestCase {
+@MainActor final class TrayGridTests: XCTestCase {
     private func item(_ name: String, _ section: MenuSection, detail: String = "", pid: pid_t = 1) -> MenuBarItem {
         MenuBarItem(id: name, pid: pid, childIndex: 0, appName: name, bundleID: nil, detail: detail,
                     frame: .zero, isFromAX: true, section: section)
