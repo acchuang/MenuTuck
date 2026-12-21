@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/acchuang/MenuTuck/releases/latest/download/MenuTuck.dmg"><strong>⬇ Download MenuTuck.dmg (v0.3.3)</strong></a> ·
+  <a href="https://github.com/acchuang/MenuTuck/releases/latest/download/MenuTuck.dmg"><strong>⬇ Download MenuTuck.dmg (v0.3.4)</strong></a> ·
   <a href="https://github.com/acchuang/MenuTuck/releases/latest/download/MenuTuck-macOS.zip"><strong>⬇ Download MenuTuck-macOS.zip</strong></a> ·
   <a href="https://github.com/acchuang/MenuTuck/releases"><strong>All Releases</strong></a>
 </p>
@@ -52,6 +52,7 @@
 - **Quick Controls**:
   - **Left-click `|‹` / `|›`**: Open the Tray, or toggle Hidden icons in the menu bar (*General → Reveal*).
   - **Hover over `|‹` (optional)**: Reveal the Tray or expand Hidden icons after resting the pointer on `|‹` (*General → Reveal*).
+  - **Tooltips (optional)**: Turn off the hover tooltips on `|‹`, `‖`, and Tray tiles if they get in the way (*General → Reveal → Show tooltips on hover*).
   - **Option-click (`⌥`-click) `|‹` / `|›` or click `‖`**: Show All icons in the menu bar (including Always Hidden).
   - **Right-click `|‹` / `|›`**: Open the quick menu (*Show/Hide Icons*, *Show All Icons*, a *Hidden Icons* list in menu-bar mode, *Settings…*, *Check for Updates…*, *Quit*).
   - **Global Shortcuts**: Toggle from anywhere (`⌃⌥M` by default); hold it to peek and release to hide again. An optional Show All shortcut too. Both are recordable in Settings.
@@ -61,6 +62,10 @@
   - Native `SMAppService` Launch at Login support.
 
 ---
+
+## What's new in v0.3.4
+
+- **Tooltips can be turned off.** *General → Reveal → Show tooltips on hover* (on by default) hides the hover tooltips on the `|‹` toggle, the `‖` divider, and Tray tiles so they no longer cover what you're looking at.
 
 ## What's new in v0.3.3
 
