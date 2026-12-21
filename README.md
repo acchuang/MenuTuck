@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/acchuang/MenuTuck/releases/latest/download/MenuTuck.dmg"><strong>⬇ Download MenuTuck.dmg (v0.3.4)</strong></a> ·
+  <a href="https://github.com/acchuang/MenuTuck/releases/latest/download/MenuTuck.dmg"><strong>⬇ Download MenuTuck.dmg (v0.3.5)</strong></a> ·
   <a href="https://github.com/acchuang/MenuTuck/releases/latest/download/MenuTuck-macOS.zip"><strong>⬇ Download MenuTuck-macOS.zip</strong></a> ·
   <a href="https://github.com/acchuang/MenuTuck/releases"><strong>All Releases</strong></a>
 </p>
@@ -62,6 +62,12 @@
   - Native `SMAppService` Launch at Login support.
 
 ---
+
+## What's new in v0.3.5
+
+- **Copy Diagnostics.** *General → Copy Diagnostics* copies the app and macOS version (flagged if that macOS hasn't been tested), hiding support, signing, Accessibility, divider positions, hidden apps, and the last hide error, ready to paste into a bug report.
+- **Swift 6.** Built in Swift 6 language mode with main-actor isolation by default, so concurrency mistakes fail at compile time.
+- **Internal cleanup.** The menu bar controller and Settings window are split into smaller files by concern. No behavior change.
 
 ## What's new in v0.3.4
 
@@ -228,7 +234,7 @@ Open an issue: [github.com/acchuang/MenuTuck/issues](https://github.com/acchuang
 
 ## Build from Source
 
-Requirements: macOS 27.0+ and Xcode / Swift 5.10+.
+Requirements: macOS 27.0+ and Xcode / Swift 6.2+.
 
 ```bash
 git clone https://github.com/acchuang/MenuTuck.git

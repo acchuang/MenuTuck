@@ -1,6 +1,6 @@
 # AGENTS.md — `MenuTuck`
 
-Native macOS menu bar icon manager (`AppKit` + `SwiftUI`, Swift 5.10+, macOS 27+).
+Native macOS menu bar icon manager (`AppKit` + `SwiftUI`, Swift 6.2+, macOS 27+).
 Uses a **Hybrid Divider Architecture** (verified on macOS 27.0.1 and 27.2 only): physical draggable dividers (`‹`/`›`, `|`, `‖`) in the menu bar define section boundaries, while `MenuBarClientCore` (`MBAssessmentModeAssertion`) hides and reveals icons in place.
 
 ## Build & Run
