@@ -419,6 +419,11 @@ private struct GeneralTab: View {
             Section {
                 LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev build")
                 Button("Check for Updates…") { UpdateChecker.run() }
+                Button("Copy Diagnostics") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(Diagnostics.current(sections: sections, model: model), forType: .string)
+                }
+                .help("Copies app, macOS, and menu bar state for a bug report")
                 DisclosureGroup("macOS 27 notes") {
                     Text("Control Center items (Wi-Fi, Battery, Clock) can't be hidden. Apps with several menu bar icons hide all of them together.")
                         .font(.caption)

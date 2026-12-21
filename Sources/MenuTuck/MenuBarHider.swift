@@ -27,6 +27,8 @@ final class MenuBarHider {
     /// Bundle identifiers currently hidden by the active assertion.
     private(set) var currentlyHiddenBundleIDs = Set<String>()
     private var currentlyAllowedBundleIDs = Set<String>()
+    /// The last `activate` failure, for Copy Diagnostics. Cleared on the next success.
+    private(set) var lastActivationError: String?
 
     /// All `MBSystemItemIdentifier` raw values (0...15).
     private let allSystemItems: [NSNumber] = (0...15).map { NSNumber(value: $0) }
@@ -142,6 +144,7 @@ final class MenuBarHider {
                         return
                     }
                     Self.log.error("MBAssessmentModeAssertion activate failed: \(error.localizedDescription, privacy: .public)")
+                    self.lastActivationError = "\(error.domain) \(error.code): \(error.localizedDescription)"
                     // Forget the failed activation so the next apply() retries and callers don't treat these apps as hidden.
                     self.activeAssertion = nil
                     self.currentlyHiddenBundleIDs.removeAll()
@@ -149,6 +152,7 @@ final class MenuBarHider {
                     newAssertion.invalidate()
                     completion?(false)
                 } else {
+                    if self?.activeAssertion === newAssertion { self?.lastActivationError = nil }
                     completion?(true)
                 }
             }
