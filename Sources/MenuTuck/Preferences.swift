@@ -14,6 +14,7 @@ final class Preferences: ObservableObject {
         static let toggleShortcut = "toggleShortcut"
         static let showAllShortcut = "showAllShortcut"
         static let hoverReveal = "hoverReveal"
+        static let showTooltips = "showTooltips"
         static let newAppSection = "newAppSection"
         static let sectionOverrides = "sectionOverrides"
         static let revealStyle = "revealStyle"
@@ -57,6 +58,8 @@ final class Preferences: ObservableObject {
     }
     /// Expand the hidden section when the pointer rests on the `|›` toggle. Off by default: it needs a global mouse monitor.
     @Published var hoverReveal: Bool { didSet { defaults.set(hoverReveal, forKey: Key.hoverReveal) } }
+    /// Hover tooltips on the menu bar items and Tray tiles.
+    @Published var showTooltips: Bool { didSet { defaults.set(showTooltips, forKey: Key.showTooltips) } }
     /// Where an app seen for the first time goes; nil leaves it where its icon lands in the menu bar.
     @Published var newAppSection: MenuSection? {
         didSet { defaults.set(newAppSection?.rawValue, forKey: Key.newAppSection) }
@@ -83,6 +86,7 @@ final class Preferences: ObservableObject {
             Key.alwaysHiddenEnabled: true,
             Key.showDividers: true,
             Key.enableGlobalHotkey: true,
+            Key.showTooltips: true,
         ])
         autoHide = defaults.bool(forKey: Key.autoHide)
         let savedDelay = defaults.double(forKey: Key.autoHideDelay)
@@ -96,6 +100,7 @@ final class Preferences: ObservableObject {
         }
         showAllShortcut = defaults.dictionary(forKey: Key.showAllShortcut).flatMap(Shortcut.init(plist:))
         hoverReveal = defaults.bool(forKey: Key.hoverReveal)
+        showTooltips = defaults.bool(forKey: Key.showTooltips)
         newAppSection = defaults.string(forKey: Key.newAppSection).flatMap(MenuSection.init(rawValue:))
         let hasNotch = NSScreen.screens.contains { $0.safeAreaInsets.top > 0 }
         revealStyle = defaults.string(forKey: Key.revealStyle).flatMap(RevealStyle.init(rawValue:))

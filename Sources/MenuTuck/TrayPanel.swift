@@ -394,7 +394,7 @@ private struct TrayView: View {
         .contentShape(Rectangle())
         .onTapGesture { open(item) }
         .onHover { if $0 { state.selection = index } }
-        .help(item.detail.isEmpty ? item.appName : "\(item.appName) — \(item.detail)")
+        .help(!prefs.showTooltips ? "" : item.detail.isEmpty ? item.appName : "\(item.appName) — \(item.detail)")
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([item.appName, subtitle, badge(item).map { "badge \($0)" } ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityAddTraits(.isButton)

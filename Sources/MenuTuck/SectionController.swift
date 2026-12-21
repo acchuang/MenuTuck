@@ -89,6 +89,7 @@ final class SectionController: NSObject, ObservableObject {
                     self?.apply()
                     self?.syncHoverMonitor()
                     self?.syncHotkeys()
+                    self?.syncTooltips()
                 }
             }
             .store(in: &cancellables)
@@ -388,11 +389,16 @@ final class SectionController: NSObject, ObservableObject {
         }
         toggleItem.button?.setAccessibilityIdentifier(Self.toggleID)
         toggleItem.button?.setAccessibilityLabel("MenuTuck, show or hide menu bar icons")
-        toggleItem.button?.toolTip = "Click: show/hide icons · ⌥-click: show all · ⌘-drag icons left of |› to hide · Right-click: menu"
 
         alwaysHiddenDivider.button?.setAccessibilityIdentifier(Self.alwaysHiddenDividerID)
         alwaysHiddenDivider.button?.setAccessibilityLabel("MenuTuck, Always Hidden divider")
-        alwaysHiddenDivider.button?.toolTip = "Always-Hidden section divider (‖). Click to show all · ⌘-drag icons to the left to always hide."
+        syncTooltips()
+    }
+
+    private func syncTooltips() {
+        let on = prefs.showTooltips
+        toggleItem.button?.toolTip = on ? "Click: show/hide icons · ⌥-click: show all · ⌘-drag icons left of |› to hide · Right-click: menu" : nil
+        alwaysHiddenDivider.button?.toolTip = on ? "Always-Hidden section divider (‖). Click to show all · ⌘-drag icons to the left to always hide." : nil
     }
 
     private func configureMonitors() {

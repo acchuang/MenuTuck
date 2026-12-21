@@ -360,6 +360,7 @@ private struct GeneralTab: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Toggle("Reveal while hovering over |‹", isOn: $prefs.hoverReveal)
+                Toggle("Show tooltips on hover", isOn: $prefs.showTooltips)
             }
 
             Section {
